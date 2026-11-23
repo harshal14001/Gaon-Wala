@@ -1,7 +1,6 @@
 import Razorpay from "razorpay";
 import crypto from "crypto";
-import Order from "../Models/Order.js";
-import Product from "../Models/Products.js";
+import { createOrderWithStock } from "../utils/createOrderWithStock.js";
 import { sendOrderNotification } from "../utils/notificationService.js";
 
 const razorpay = new Razorpay({
@@ -71,26 +70,8 @@ export const verifyPaymentAndPlaceOrder = async (req, res) => {
       return res.status(400).json({ message: "Cart is empty" });
     }
 
-    // ── Stock validation ───────────────────────────────────────────────────
-    for (const item of items) {
-      const product = await Product.findById(item.productId);
-      if (!product) {
-        return res.status(404).json({ message: `Product "${item.title}" not found.` });
-      }
-      if (product.stock < item.qty) {
-        return res.status(400).json({
-          message: `Sorry, only ${product.stock} unit(s) of "${product.title}" are left in stock.`,
-        });
-      }
-    }
-
-    // ── Deduct stock ───────────────────────────────────────────────────────
-    for (const item of items) {
-      await Product.findByIdAndUpdate(item.productId, { $inc: { stock: -item.qty } });
-    }
-
-    // ── Create order ───────────────────────────────────────────────────────
-    const order = await Order.create({
+    // Reserve stock atomically and restore it if saving the paid order fails.
+    const order = await createOrderWithStock({
       customer,
       items,
       total,
@@ -112,6 +93,7 @@ export const verifyPaymentAndPlaceOrder = async (req, res) => {
     });
   } catch (err) {
     console.error("Payment verification error:", err);
+    if (err.status) return res.status(err.status).json({ message: err.message });
     res.status(500).json({ message: "Failed to verify payment", error: err.message });
   }
 };

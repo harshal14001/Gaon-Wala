@@ -1,5 +1,5 @@
 import Order from "../Models/Order.js";
-import Product from "../Models/Products.js";
+import { createOrderWithStock } from "../utils/createOrderWithStock.js";
 import { sendOrderNotification } from "../utils/notificationService.js";
 
 // POST /api/orders  — public, called by customer from cart (CASH ON DELIVERY only)
@@ -14,23 +14,7 @@ export const placeOrder = async (req, res) => {
       return res.status(400).json({ message: "Cart is empty" });
     }
 
-    for (const item of items) {
-      const product = await Product.findById(item.productId);
-      if (!product) {
-        return res.status(404).json({ message: `Product "${item.title}" not found.` });
-      }
-      if (product.stock < item.qty) {
-        return res.status(400).json({
-          message: `Sorry, only ${product.stock} unit(s) of "${product.title}" are left in stock.`,
-        });
-      }
-    }
-
-    for (const item of items) {
-      await Product.findByIdAndUpdate(item.productId, { $inc: { stock: -item.qty } });
-    }
-  
-    const order = await Order.create({
+    const order = await createOrderWithStock({
       customer, items, total,
       paymentMethod: "cash_on_delivery",
       paymentStatus: "pending",
@@ -43,6 +27,7 @@ export const placeOrder = async (req, res) => {
 
   } catch (err) {
     console.error("Place order error:", err);
+    if (err.status) return res.status(err.status).json({ message: err.message });
     res.status(500).json({ message: "Failed to place order" });
   }
 };
