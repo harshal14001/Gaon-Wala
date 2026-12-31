@@ -9,6 +9,7 @@ import { SLUG_TO_CATEGORY } from "./constants/categories.js";
 import Header   from "./Header/Header";
 import Icons    from "./Icons/Icons";
 import Products from "./Products/Products";
+import CustomerSupportButton from "./Components/CustomerSupportButton";
 
 // ── Lazy: loaded only when the user actually triggers them ────────────────────
 const CartPopup      = lazy(() => import("./Cart/CartPopup"));
@@ -97,6 +98,7 @@ const ShopPage = ({
           onUpdateQty={handleUpdateQty}
         />
       </Suspense>
+      <CustomerSupportButton />
 
       {/* CartPopup only mounted when user opens it */}
       {showCart && (
